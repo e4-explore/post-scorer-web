@@ -1,19 +1,17 @@
 name: Auto-post project update
 
-# On every merge to main, the reusable auto-poster action (from
-# e4-explore/e4-efficiency) summarizes the change with Gemini, screenshots the
-# live site, and drafts an in-voice X post about the update.
+# Manual-only. The reusable auto-poster action (from e4-explore/e4-efficiency)
+# summarizes a change with Gemini, screenshots the live site, and drafts an
+# in-voice X post.
 #
-# LIVE: every merge to main publishes the drafted post to X. To preview without
-# publishing, trigger manually via "Run workflow" (the dry-run input defaults to
-# true there), or set the `dry-run` fallback below back to 'true'.
+# This repo has never had the poster secrets, so automatic runs on merge to
+# main failed. Keep the workflow for a later manual trigger; do not publish
+# from a merge.
 #
 # Requires these repo secrets (Settings → Secrets and variables → Actions):
 #   GEMINI_API_KEY, X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       sha:
@@ -51,6 +49,5 @@ jobs:
           homepage-url: https://post-scorer-web.pages.dev
           routes: '["/"]'
           include-commit-link: 'false'
-          # Live on push; manual "Run workflow" can still opt into dry-run.
-          dry-run: ${{ github.event.inputs.dry-run || 'false' }}
+          dry-run: ${{ github.event.inputs.dry-run || 'true' }}
           sha: ${{ github.event.inputs.sha }}
