@@ -43,11 +43,12 @@
      available width so the monospace box can't push the layout wider. */
   .grid, .box, #readoutSection, #boot, #result { min-width: 0; max-width: 100%; }
 
-  .prompt { color: var(--muted); margin-bottom: 22px; }
+  .prompt { color: var(--muted); margin-bottom: 10px; }
   .prompt a.u { color: var(--clay); text-decoration: none; border-bottom: 1px dotted transparent; }
   .prompt a.u .ink { color: var(--ink); }
   .prompt a.u:hover { border-bottom-color: var(--clay); }
   .prompt .p { color: var(--faint); }
+  .lede { color: var(--faint); margin: 0 0 22px; }
 
   /* step tabs */
   .steps { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -60,25 +61,36 @@
   /* terminal input: rules top & bottom, › prompt, block caret, chars top-right */
   .termbox { display: flex; align-items: flex-start; gap: 12px; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); padding: 14px 2px; }
   .termbox .caret { color: var(--clay); user-select: none; }
-  textarea { flex: 1; min-height: 1.6em; resize: none; overflow: hidden; background: transparent; color: var(--ink); border: 0; padding: 0; font-family: var(--mono); font-size: 14px; line-height: 1.6; outline: none; caret-color: var(--clay); caret-shape: block; }
+  textarea { flex: 1; min-width: 0; min-height: 1.6em; resize: none; overflow: hidden; background: transparent; color: var(--ink); border: 0; padding: 0; font-family: var(--mono); font-size: 14px; line-height: 1.6; outline: none; caret-color: var(--clay); caret-shape: block; }
   textarea::placeholder { color: var(--faint); }
   textarea::selection { background: rgba(217, 119, 87, 0.28); color: #fff; }
-  .chars { color: var(--faint); white-space: nowrap; user-select: none; }
+  .chars { color: var(--faint); white-space: nowrap; user-select: none; flex-shrink: 0; }
   .chars b { color: var(--muted); font-weight: 400; }
+  .chars.over, .chars.over b { color: var(--red); }
   .termhint { margin-top: 11px; color: var(--faint); }
   .termhint .m { color: var(--muted); }
+  .termhint .warn { color: var(--red); }
+  .actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  .scorebtn {
+    font-family: var(--mono); font-size: 14px; background: none; color: var(--clay);
+    border: 1px solid var(--line-2); padding: 6px 12px; cursor: pointer; border-radius: 2px;
+  }
+  .scorebtn:hover, .scorebtn:focus { background: var(--clay); color: #241109; outline: none; }
+  .scorebtn:disabled { opacity: 0.5; cursor: wait; }
 
   .controls { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
-  .seg { display: inline-flex; gap: 18px; }
+  .seg { display: inline-flex; gap: 18px; flex-wrap: wrap; }
   .seg button { font-family: var(--mono); font-size: 14px; background: none; color: var(--muted); border: 0; padding: 0; cursor: pointer; }
   .seg button::before { content: "( ) "; color: var(--faint); }
   .seg button[aria-pressed="true"]::before { content: "(•) "; color: var(--clay); }
   .seg button[aria-pressed="true"] { color: var(--clay); font-weight: 700; }
   .seg button:hover:not([aria-pressed="true"]) { color: var(--ink); }
+  .seg button:focus { outline: 1px dotted var(--clay); outline-offset: 3px; }
   .check { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; color: var(--muted); user-select: none; }
   .check input { display: none; }
   .check .tick::before { content: "[ ]"; color: var(--muted); }
   .check input:checked + .tick::before { content: "[x]"; color: var(--clay); }
+  .check:focus-within { outline: 1px dotted var(--clay); outline-offset: 3px; }
 
   /* boot / loading log — stays present after scoring */
   #boot { color: var(--muted); margin: 20px 0 10px; }
@@ -117,12 +129,33 @@
   .c-clay { color: var(--clay); }
   #result a { color: var(--clay); text-decoration: none; border-bottom: 1px dotted var(--clay); }
 
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  #staleNote { color: var(--amber); margin: 8px 0 0; }
+  #readoutSection.stale #result { opacity: 0.45; }
+  #readoutSection.busy #result { opacity: 0.55; }
+  #emptyNote { color: var(--amber); margin-top: 10px; }
+
   @media (prefers-reduced-motion: reduce) { .tline { width: auto !important; animation: none !important; } .bootline { animation: none; opacity: 1; } }
+
+  /* 390px-class screens: shrink the 60-char readout so the verdict and
+     weak-spot labels stay on screen, and let leftover long lines wrap. */
+  @media (max-width: 560px) {
+    .wrap { padding: 16px 12px 40px; max-width: 100%; }
+    .termbox { gap: 8px; flex-wrap: wrap; }
+    .chars { margin-left: auto; }
+    #result { font-size: clamp(8.5px, 2.45vw, 13px); line-height: 1.45; overflow-x: hidden; }
+    .tline.done { white-space: pre-wrap; word-break: break-word; }
+    .lede, .termhint, .actions { font-size: 13px; }
+  }
 </style>
 </head>
 <body class="intro">
   <div class="wrap">
     <div class="prompt"><a class="u" href="https://x.com/e4_explore" target="_blank" rel="noopener">e4<span class="ink">_explore</span></a><span class="p"> ~/efficiency</span> % post-scorer --platform x</div>
+    <p class="lede">Score an X draft before you post.</p>
 
     <div class="grid">
       <section class="box">
@@ -134,10 +167,10 @@
         <div class="step-panel" data-panel="draft">
           <div class="termbox">
             <span class="caret">›</span>
-            <textarea id="draft" rows="1" spellcheck="true" placeholder="type or paste your post…" autofocus></textarea>
-            <span class="chars"><b id="sbChars">0</b>/280 chars</span>
+            <textarea id="draft" rows="1" spellcheck="true" placeholder="type or paste your post…" autofocus aria-label="post draft"></textarea>
+            <span class="chars" id="charCount"><b id="sbChars">0</b>/280 chars</span>
           </div>
-          <div class="termhint"><span class="m">press enter to continue</span> · shift+enter for a new line</div>
+          <div class="termhint" id="draftHint"><span class="m">press enter to continue</span> · shift+enter for a new line</div>
         </div>
 
         <div class="step-panel" data-panel="media" hidden>
@@ -152,12 +185,19 @@
               <label class="check"><input type="checkbox" id="linkReply" /><span class="tick"></span> link in a reply</label>
             </div>
           </div>
-          <div class="termhint"><span class="m">press enter to score</span></div>
+          <div class="termhint" id="mediaHint"><span class="m">press enter to score</span> · or tap score</div>
         </div>
+
+        <div class="actions">
+          <button type="button" class="scorebtn" id="scoreBtn">score</button>
+        </div>
+        <div id="emptyNote" hidden>type a draft first — the media step has nothing to score yet.</div>
       </section>
 
       <section class="box" id="readoutSection" hidden>
-        <div id="boot"></div>
+        <div id="boot" aria-live="polite"></div>
+        <div id="staleNote" hidden>stale — draft or media changed. score again.</div>
+        <div id="scorePlain" class="sr-only" aria-live="polite"></div>
         <div id="result"></div>
       </section>
     </div>
@@ -169,7 +209,7 @@
   const $ = (s) => document.querySelector(s);
   const draft = $('#draft');
   const SUBS = ['engagement', 'safety', 'reach', 'hook', 'clarity'];
-  const WIDTH = 22;
+  const CHAR_LIMIT = 280;
   const CHAR_MS = 4, LINE_GAP = 10;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const SPIN = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
@@ -182,6 +222,9 @@
   const barClass = (v) => v >= 70 ? 'bar-dim' : v >= 40 ? 'c-amber' : 'c-red';
   const verdictFor = (v) => v >= 70 ? ['strong', 'ship it'] : v >= 40 ? ['fair', 'a few fixable weak spots'] : ['weak', "the algorithm won't carry this far"];
   const media = () => $('#media button[aria-pressed="true"]').dataset.media;
+  const draftText = () => draft.value.trim();
+  const draftLen = () => draftText().length;
+  const clientOverLimit = () => draftLen() > CHAR_LIMIT;
 
   // Block-art digits (figlet-style, pure block chars) for the headline score.
   const DIGITS = {
@@ -203,8 +246,35 @@
     return rows.join('\n');
   }
 
+  function gradeKind(r) {
+    const src = String(r?.predictionSource || '').toLowerCase();
+    if (src === 'hybrid' || src === 'llm' || src === 'model') return 'model';
+    return 'rules';
+  }
+  function gradeLabel(r) {
+    return gradeKind(r) === 'model' ? 'model grade' : 'basic rules';
+  }
+
+  // Honor a forthcoming API over-limit flag when present; otherwise (and always
+  // as a fallback) use the client-side 280-character check.
+  function apiOverLimit(r) {
+    if (!r || typeof r !== 'object') return false;
+    if (r.overLimit === true || r.overCharLimit === true || r.tooLong === true) return true;
+    if (r.exceedsLimit === true || r.over280 === true || r.lengthOver === true) return true;
+    if (typeof r.overBy === 'number' && r.overBy > 0) return true;
+    if (r.limits && (r.limits.over === true || r.limits.overLimit === true)) return true;
+    return Array.isArray(r.issues) && r.issues.some((iss) => iss && (iss.lever === 'length-over' || iss.overLimit === true));
+  }
+  function isOverLimit(r) {
+    return clientOverLimit() || apiOverLimit(r);
+  }
+
+  function inputKey() {
+    return JSON.stringify([draftText(), media(), $('#linkReply').checked]);
+  }
+
   async function evalNow() {
-    const text = draft.value.trim();
+    const text = draftText();
     if (!text) return null;
     const m = media();
     const res = await fetch(API_BASE + '/api/v1/score', {
@@ -235,7 +305,7 @@
       else { lines.push(cur); cur = w; }
     }
     if (cur) lines.push(cur);
-    return lines;
+    return lines.length ? lines : [''];
   }
 
   function buildLines(r) {
@@ -246,19 +316,33 @@
     const line = (html, vis) => span('│ ', 'frame') + html + spad(CW - vis) + span(' │', 'frame');
     const blank = () => line('', 0);
     const divider = () => span('├', 'frame') + span('─'.repeat(CW + 2), 'frame') + span('┤', 'frame');
+    const pushWrapped = (text, cls) => {
+      for (const wl of wrapText(text, CW)) L.push(line(span(wl, cls), wl.length));
+    };
 
     // top border
     L.push(span('╭', 'frame') + span('─'.repeat(CW + 2), 'frame') + span('╮', 'frame'));
 
-    // score: block digits, with "/ 100" on row 1 and the verdict on row 3
+    // score: block digits, with "/ 100" on row 1. Verdict sits on its own
+    // wrapped lines so a 390px screen can still read it after the box shrinks.
     L.push(blank());
     const rows = bigDigits(s).split('\n');
     rows.forEach((rw, i) => {
       let html = span(rw, band), vis = rw.length;
       if (i === 1) { html += spad(3) + span('/ 100', 'dim'); vis += 3 + '/ 100'.length; }
-      if (i === 3) { html += spad(3) + span(vlabel, band) + span(' · ' + vsub, 'dim'); vis += 3 + vlabel.length + 3 + vsub.length; }
       L.push(line(html, vis));
     });
+    L.push(blank());
+    pushWrapped(vlabel + ' · ' + vsub, band);
+    const kind = gradeLabel(r);
+    L.push(line(span('grade · ', 'muted2') + span(kind, 'ink'), ('grade · ' + kind).length));
+    if (isOverLimit(r)) {
+      const overBy = Math.max(0, draftLen() - CHAR_LIMIT);
+      const warn = overBy > 0
+        ? `over 280 · ${draftLen()} chars (${overBy} over)`
+        : 'over 280 · draft is past the X limit';
+      pushWrapped(warn, 'c-red');
+    }
     L.push(blank());
 
     // subscores
@@ -285,24 +369,31 @@
       const CLS = { high: 'c-red', medium: 'c-amber', low: 'dim' };
       r.issues.forEach((iss, idx) => {
         const pre = (idx === r.issues.length - 1) ? '└ ' : '├ ';
-        const lever = iss.lever.replace(/-/g, ' ');
-        const tagText = `[${LBL[iss.severity]}]`.padEnd(6);
+        const lever = String(iss.lever || '').replace(/-/g, ' ');
+        const tagText = `[${LBL[iss.severity] || String(iss.severity || '').toUpperCase()}]`.padEnd(6);
+        const sub = String(iss.subscore || '');
         const leftLen = pre.length + tagText.length + 1 + lever.length;
-        const dots = Math.max(2, CW - leftLen - iss.subscore.length - 2);
-        const html = span(pre, 'frame') + span(tagText, CLS[iss.severity]) + ' ' + span(lever, 'ink')
-          + ' ' + span('·'.repeat(dots), 'e2') + ' ' + span(iss.subscore, 'dim');
-        L.push(line(html, leftLen + 1 + dots + 1 + iss.subscore.length));
+        const room = CW - leftLen - 1;
+        if (room < sub.length + 3) {
+          const html = span(pre, 'frame') + span(tagText, CLS[iss.severity] || 'dim') + ' ' + span(lever, 'ink');
+          L.push(line(html, pre.length + tagText.length + 1 + lever.length));
+          if (sub) L.push(line(span('  ' + sub, 'dim'), 2 + sub.length));
+        } else {
+          const dots = Math.max(2, CW - leftLen - sub.length - 2);
+          const html = span(pre, 'frame') + span(tagText, CLS[iss.severity] || 'dim') + ' ' + span(lever, 'ink')
+            + ' ' + span('·'.repeat(dots), 'e2') + ' ' + span(sub, 'dim');
+          L.push(line(html, leftLen + 1 + dots + 1 + sub.length));
+        }
       });
     }
     L.push(blank());
 
-    // biggest problem — the LLM's one-line semantic read. Free now (same grade
-    // on every plan); only present when the server graded with the model
-    // (predictionSource "hybrid"), so it's skipped on the deterministic path.
+    // Critique when the server sent one. The features path usually returns
+    // critique: null, so this block is skipped rather than invented.
     if (r.critique) {
       L.push(divider());
       L.push(blank());
-      const tag = r.predictionSource === 'hybrid' ? ' · llm' : '';
+      const tag = gradeKind(r) === 'model' ? ' · model' : '';
       L.push(line(span('biggest problem', 'muted2') + span(tag, 'dim'), ('biggest problem' + tag).length));
       for (const wl of wrapText(r.critique, CW - 2)) L.push(line(span(wl, 'ink'), wl.length));
       L.push(blank());
@@ -317,6 +408,8 @@
   // Paint the readout. animate=true types it line by line, char by char.
   async function paint(r, animate) {
     const result = $('#result');
+    const plain = $('#scorePlain');
+    plain.textContent = `${r.score}/100 · ${gradeLabel(r)}` + (isOverLimit(r) ? ' · over 280 character limit' : '');
     const lines = buildLines(r);
     if (!animate) {
       result.innerHTML = lines.map((e) => `<div class="tline done">${e || '&nbsp;'}</div>`).join('');
@@ -341,28 +434,64 @@
 
   const shown = () => !$('#readoutSection').hidden && $('#result').children.length > 0;
 
-  // Loading log — shown immediately on enter and kept SPINNING until `done`
-  // settles. The grade is now an LLM call (a few seconds on a cache miss), so the
-  // spinner has to hold for the whole request, not play for a fixed ~800ms.
+  function setBusy(on) {
+    running = on;
+    $('#scoreBtn').disabled = on;
+    $('#readoutSection').classList.toggle('busy', on);
+    $('#readoutSection').setAttribute('aria-busy', on ? 'true' : 'false');
+  }
+
+  function clearStale() {
+    $('#readoutSection').classList.remove('stale');
+    $('#staleNote').hidden = true;
+  }
+  function markStale() {
+    if (!lastKey || running) return;
+    if (inputKey() === lastKey) { clearStale(); return; }
+    if (!$('#readoutSection').hidden) {
+      $('#readoutSection').classList.add('stale');
+      $('#staleNote').hidden = false;
+    }
+  }
+
+  function updateCharCount() {
+    const n = draftLen();
+    $('#sbChars').textContent = n;
+    const over = n > CHAR_LIMIT;
+    $('#charCount').classList.toggle('over', over);
+    const hint = $('#draftHint');
+    if (over) hint.innerHTML = `<span class="warn">over 280 — X will reject this draft</span> · ${n - CHAR_LIMIT} over`;
+    else hint.innerHTML = `<span class="m">press enter to continue</span> · shift+enter for a new line`;
+  }
+
+  // Loading log — shown immediately and kept spinning until `done` settles.
+  // Do not claim a model ran until predictionSource says so.
   async function boot(done) {
     const b = $('#boot');
-    b.innerHTML = '<div class="bootline"><span class="spin">⠋</span> scoring against X ranking model…</div>';
+    b.innerHTML = '<div class="bootline"><span class="spin">⠋</span> scoring draft…</div>';
     const spin = b.querySelector('.spin');
     let i = 0; const iv = setInterval(() => { spin.textContent = SPIN[i = (i + 1) % SPIN.length]; }, 75);
     let settled = false;
     Promise.resolve(done).then(() => { settled = true; }, () => { settled = true; });
     await sleep(280);
-    for (const line of ['features extracted', 'asking the model…', 'engagement + risk estimated']) {
+    for (const line of ['reading draft', 'waiting for grade…']) {
       const el = document.createElement('div'); el.className = 'bootline';
       el.innerHTML = `<span class="ok">✓</span> ${line}`;
       b.appendChild(el); await sleep(170);
     }
-    // Hold the spinner until the grade actually arrives (cache hits resolve fast;
-    // a cold LLM grade takes longer).
     while (!settled) await sleep(75);
     clearInterval(iv);
     spin.textContent = '✓';
     await sleep(120);
+  }
+
+  function finishBoot(r) {
+    const b = $('#boot');
+    const kind = gradeKind(r) === 'model' ? 'graded with the model' : 'graded with basic rules';
+    const lines = ['scoring draft', 'reading draft', kind];
+    if (r.critique) lines.push('critique attached');
+    if (isOverLimit(r)) lines.push('draft is over 280 characters');
+    b.innerHTML = lines.map((line) => `<div class="bootline"><span class="ok">✓</span> ${line}</div>`).join('');
   }
 
   // Drop the intro centering the first time we score, sliding the input cluster
@@ -383,17 +512,26 @@
   }
 
   let running = false;
-  async function runScore() {
+  let lastKey = null;
+  function showEmpty() {
+    $('#emptyNote').hidden = false;
+    if (step !== 'draft') setStep('draft');
+    draft.focus();
+  }
+  async function runScore({ animate = true } = {}) {
     if (running) return;
-    if (!draft.value.trim()) return;
-    running = true;
+    if (!draftText()) { showEmpty(); return; }
+    $('#emptyNote').hidden = true;
+    setBusy(true);
     unlockLayout();
     const sec = $('#readoutSection');
     // Reveal the readout and start the loading log IMMEDIATELY, then fire the
-    // request concurrently — so pressing enter shows the spinner right away
-    // instead of a dead screen until the (now slower, LLM-backed) grade returns.
+    // request concurrently — so scoring shows the spinner right away instead of
+    // a dead screen until the grade returns.
     sec.hidden = false;
+    clearStale();
     $('#result').innerHTML = '';
+    $('#scorePlain').textContent = '';
     const gradePromise = evalNow();
     let r;
     try {
@@ -401,26 +539,32 @@
       r = await gradePromise;
     } catch {
       $('#boot').innerHTML = '';
-      $('#result').innerHTML = '<div class="tline done c-red">scoring service unreachable — press enter to retry</div>';
-      running = false;
+      $('#result').innerHTML = '<div class="tline done c-red">scoring service unreachable — tap score to retry</div>';
+      setBusy(false);
       return;
     }
-    if (!r) { sec.hidden = true; $('#result').innerHTML = ''; $('#boot').innerHTML = ''; running = false; return; }
-    await paint(r, true);
-    running = false;
+    if (!r) { sec.hidden = true; $('#result').innerHTML = ''; $('#boot').innerHTML = ''; setBusy(false); return; }
+    finishBoot(r);
+    await paint(r, animate);
+    lastKey = inputKey();
+    setBusy(false);
   }
 
   // ---- steps + keyboard ----
   const STEPS = ['draft', 'media'];
   let step = 'draft';
   const autoGrow = () => { draft.style.height = 'auto'; draft.style.height = draft.scrollHeight + 'px'; };
-  function updateCompletion() { $('.step[data-step="draft"]') && document.querySelector('.step[data-step="draft"]').classList.toggle('completed', draft.value.trim().length > 0); }
+  function updateCompletion() { $('.step[data-step="draft"]') && document.querySelector('.step[data-step="draft"]').classList.toggle('completed', draftText().length > 0); }
   const mediaBtns = () => [...document.querySelectorAll('#media button')];
   const currentRadioIndex = () => { const i = mediaBtns().findIndex((b) => b.getAttribute('aria-pressed') === 'true'); return i < 0 ? 0 : i; };
   let mediaCursor = 0;
-  function selectMediaCursor() {
+  function applyMediaCursor() {
     mediaBtns().forEach((b, i) => b.setAttribute('aria-pressed', String(i === mediaCursor)));
-    if (shown() && !running) evalNow().then((r) => r && paint(r, false)).catch(() => {});
+  }
+  function selectMediaCursor() {
+    applyMediaCursor();
+    if (shown() && !running) runScore({ animate: false });
+    else markStale();
   }
   function setStep(name) {
     step = name;
@@ -428,12 +572,25 @@
     for (const p of document.querySelectorAll('.step-panel')) p.hidden = p.dataset.panel !== name;
     updateCompletion();
     if (name === 'draft') { draft.focus(); autoGrow(); }
-    if (name === 'media') { draft.blur(); mediaCursor = currentRadioIndex(); }
+    if (name === 'media') {
+      mediaCursor = currentRadioIndex();
+      // Focus a real control so mobile keyboards / Enter have a target.
+      const btn = mediaBtns()[mediaCursor];
+      if (btn) btn.focus();
+    }
   }
   document.querySelector('.steps').addEventListener('click', (e) => { const b = e.target.closest('.step'); if (b) setStep(b.dataset.step); });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (step === 'draft') setStep('media'); else runScore(); return; }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      if (e.target && (e.target.id === 'scoreBtn' || e.target.classList?.contains('scorebtn'))) return;
+      e.preventDefault();
+      if (step === 'draft') {
+        if (!draftText()) { showEmpty(); return; }
+        setStep('media');
+      } else runScore();
+      return;
+    }
     if (e.key === 'Escape' && document.activeElement === draft) { draft.blur(); e.preventDefault(); return; }
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     const i = STEPS.indexOf(step);
@@ -450,22 +607,24 @@
     }
     const last = mediaBtns().length - 1;
     if (e.key === 'ArrowRight') {
-      if (mediaCursor < last) { mediaCursor++; selectMediaCursor(); }
+      if (mediaCursor < last) { mediaCursor++; selectMediaCursor(); mediaBtns()[mediaCursor].focus(); }
       else if (i < STEPS.length - 1) setStep(STEPS[i + 1]);
     } else {
-      if (mediaCursor > 0) { mediaCursor--; selectMediaCursor(); }
+      if (mediaCursor > 0) { mediaCursor--; selectMediaCursor(); mediaBtns()[mediaCursor].focus(); }
       else if (i > 0) setStep(STEPS[i - 1]);
     }
     e.preventDefault();
   });
 
-  draft.addEventListener('input', () => { $('#sbChars').textContent = draft.value.trim().length; autoGrow(); updateCompletion(); });
-  $('#linkReply').addEventListener('change', () => { if (shown() && !running) evalNow().then((r) => r && paint(r, false)).catch(() => {}); });
+  draft.addEventListener('input', () => { updateCharCount(); autoGrow(); updateCompletion(); markStale(); });
+  $('#scoreBtn').addEventListener('click', () => { runScore(); });
+  $('#linkReply').addEventListener('change', () => { if (shown() && !running) runScore({ animate: false }); else markStale(); });
   $('#media').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     for (const x of $('#media').children) x.setAttribute('aria-pressed', String(x === b));
     mediaCursor = mediaBtns().indexOf(b);
-    if (shown() && !running) evalNow().then((r) => r && paint(r, false)).catch(() => {});
+    if (shown() && !running) runScore({ animate: false });
+    else markStale();
   });
   $('#result').addEventListener('click', (e) => {
     if (e.target && e.target.id === 'proLink') {
@@ -477,7 +636,7 @@
     }
   });
 
-  $('#sbChars').textContent = 0;
+  updateCharCount();
   autoGrow();
   updateCompletion();
   draft.focus();
