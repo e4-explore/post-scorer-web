@@ -29,21 +29,40 @@ fails) it degrades to the deterministic heuristic grade
 - `"hybrid"` — the model ran; `critique` is usually a one-line semantic read
 - `"features"` — basic rules only; `critique` is `null`
 
-The API currently still returns `200` for drafts over 280 characters. Issues may
-include `{ "lever": "length-over", "overBy": N }`. A dedicated over-limit flag
-may be added later; this UI checks length client-side either way.
+Drafts over 280 characters are still scored. The live Worker sets `overLimit`.
+This UI also checks length client-side.
 
-Response `200`:
+The Worker is being updated to score bookmarks/saves separately from likes, to
+reward a concrete line-1 artifact, to let short text-only humor pass without a
+missing-media penalty, and to reward tension or a specific reply prompt while
+penalizing "comment X and I'll DM you" bait. Those fields are additive. This UI
+renders them when present and keeps the current readout when they are absent.
+
+Optional fields the UI already understands:
+- action odds or scores: `probabilities` / `actions` / `breakdown` with
+  `like`/`likes`, `reply`/`replies`, `retweet`/`repost`/`reposts`,
+  `bookmark`/`bookmarks`/`save`/`saves`
+- signals: `line1Artifact`, `textOnlyHumor`, `mediaOptional`, `replyPrompt`,
+  `tension`, `dmBait`, plus `notes` / `signals` / `feedback` / `rewards`
+- issue levers such as `dm-bait`, `line1-artifact`, `no-line1-artifact`,
+  `text-only-humor`, `reply-prompt`, `tension`
+
+Response `200` (current live shape):
 ```json
 {
-  "score": 62,
-  "subscores": { "engagement": 55, "safety": 90, "reach": 40, "hook": 70, "clarity": 80 },
-  "issues": [ { "lever": "no-media", "subscore": "reach", "impact": 0.25, "severity": "high" } ],
+  "score": 68,
+  "subscores": { "engagement": 70, "safety": 90, "reach": 96, "hook": 78, "clarity": 100 },
+  "issues": [],
   "critique": "one-line semantic read, or null on the deterministic path",
-  "fixesAvailable": 1,
+  "fixesAvailable": 0,
   "tier": "free",
   "predictionSource": "hybrid",
-  "version": "0.1.0"
+  "version": "0.3.0",
+  "overLimit": false,
+  "charCount": 77,
+  "charLimit": 280,
+  "fallbackReason": null,
+  "predictionError": null
 }
 ```
 Errors: `400 BAD_REQUEST`, `405 METHOD_NOT_ALLOWED`, `413 PAYLOAD_TOO_LARGE`, `429 RATE_LIMITED` (with `Retry-After`).

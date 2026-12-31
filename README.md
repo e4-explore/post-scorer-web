@@ -14,6 +14,12 @@ labels it a **model grade** and shows `critique` when present. When the API
 falls back to `"features"`, the UI labels it **basic rules** and does not claim
 a model ran.
 
+When the API sends action odds, likes, replies, reposts, and bookmarks/saves
+are drawn on separate rows. Line-1 artifact, text-only humor, reply-prompt, and
+DM-bait notes appear in a compact **signals** block. Older Worker responses
+without those fields still render the original subscores, weak spots, and
+critique.
+
 Drafts over 280 characters are still sent to the API. The counter and result
 warn that the draft is over the X limit. If the API later returns an over-limit
 flag, the UI honors that too.
