@@ -145,8 +145,8 @@ async function mockScore(page, payload) {
   })()`);
 }
 
-async function scoreDraft(page, text) {
-  await mockScore(page, MOCK_FEATURES);
+async function scoreDraft(page, text, payload = MOCK_FEATURES) {
+  await mockScore(page, payload);
   await page.eval(`(() => {
     const t = document.querySelector('#draft');
     t.value = ${JSON.stringify(text)};
@@ -187,6 +187,76 @@ test('UI smoke: scores a draft from a mocked API and labels a basic-rules grade'
       assert.doesNotMatch(state.boot, /asking the model/);
       assert.match(state.result, /grade · basic rules/);
       assert.doesNotMatch(state.result, /biggest problem/);
+      assert.doesNotMatch(state.result, /\bactions\b/);
+      assert.doesNotMatch(state.result, /\bbookmarks\b/);
+      assert.doesNotMatch(state.result, /\bsignals\b/);
+    });
+  } finally {
+    server.close();
+  }
+});
+
+test('UI smoke: shows likes and bookmarks on separate rows when the API sends them', async () => {
+  const server = await startStaticServer();
+  const { port } = server.address();
+  const payload = {
+    ...MOCK_FEATURES,
+    probabilities: { like: 0.021, reply: 0.006, retweet: 0.004, bookmark: 0.034 },
+    issues: [
+      { lever: 'dm-bait', subscore: 'engagement', impact: 0.18, severity: 'high', message: 'comment-for-DM asks get marked down' },
+    ],
+    line1Artifact: true,
+    textOnlyHumor: true,
+    critique: 'The opener is concrete, but the DM ask undercuts the joke.',
+    predictionSource: 'hybrid',
+  };
+  try {
+    await withPage({ width: 1280, height: 900, url: `http://127.0.0.1:${port}/` }, async (page) => {
+      await scoreDraft(page, 'the build failed in 11 seconds. ship it anyway.', payload);
+      const state = await page.eval(`({
+        plain: document.querySelector('#scorePlain')?.textContent || '',
+        boot: document.querySelector('#boot')?.innerText || '',
+        result: document.querySelector('#result')?.innerText || '',
+      })`);
+      assert.match(state.result, /\bactions\b/);
+      assert.match(state.result, /\blikes\b/);
+      assert.match(state.result, /\bbookmarks\b/);
+      assert.match(state.result, /2\.1%/);
+      assert.match(state.result, /3\.4%/);
+      assert.match(state.plain, /likes 2\.1%/);
+      assert.match(state.plain, /bookmarks 3\.4%/);
+      assert.match(state.result, /DM bait/);
+      assert.match(state.result, /comment-for-DM asks get marked down/);
+      assert.match(state.result, /\bsignals\b/);
+      assert.match(state.result, /line 1 opens with a concrete artifact/);
+      assert.match(state.result, /short text-only humor/);
+      assert.match(state.boot, /bookmarks scored separately/);
+      assert.match(state.result, /biggest problem/);
+    });
+  } finally {
+    server.close();
+  }
+});
+
+test('UI smoke: accepts bookmark aliases and keeps likes separate', async () => {
+  const server = await startStaticServer();
+  const { port } = server.address();
+  const payload = {
+    ...MOCK_FEATURES,
+    actions: { likes: 18, replies: 9, reposts: 4, saves: 29 },
+    rewards: ['specific reply prompt'],
+    issues: [{ lever: 'no-line1-artifact', subscore: 'hook', impact: 0.1, severity: 'medium' }],
+  };
+  try {
+    await withPage({ width: 1280, height: 900, url: `http://127.0.0.1:${port}/` }, async (page) => {
+      await scoreDraft(page, 'what broke in prod last night?', payload);
+      const result = await page.eval(`document.querySelector('#result')?.innerText || ''`);
+      assert.match(result, /\blikes\b/);
+      assert.match(result, /\bbookmarks\b/);
+      assert.match(result, /\b18\b/);
+      assert.match(result, /\b29\b/);
+      assert.match(result, /no line 1 artifact/);
+      assert.match(result, /specific reply prompt/);
     });
   } finally {
     server.close();
@@ -223,6 +293,38 @@ test('UI smoke: 390px layout keeps the score control and readout on screen', asy
       assert.match(layout.result, /weak/);
       assert.match(layout.result, /weak spots/);
       assert.equal(layout.verdictVisible, true);
+      assert.ok(layout.resultRight <= layout.inner + 1, `result right ${layout.resultRight} exceeds ${layout.inner}`);
+      assert.ok(layout.resultScroll <= layout.resultClient + 2, `readout still clips: scroll ${layout.resultScroll} > client ${layout.resultClient}`);
+    });
+  } finally {
+    server.close();
+  }
+});
+
+test('UI smoke: 390px layout keeps bookmark and signal rows on screen', async () => {
+  const server = await startStaticServer();
+  const { port } = server.address();
+  const payload = {
+    ...MOCK_FEATURES,
+    probabilities: { like: 0.021, reply: 0.006, retweet: 0.004, bookmark: 0.034 },
+    issues: [{ lever: 'dm-bait', subscore: 'engagement', impact: 0.18, severity: 'high' }],
+    line1Artifact: true,
+    textOnlyHumor: true,
+  };
+  try {
+    await withPage({ width: 390, height: 844, url: `http://127.0.0.1:${port}/` }, async (page) => {
+      await scoreDraft(page, 'the build failed in 11 seconds. ship it anyway.', payload);
+      const layout = await page.eval(`({
+        result: document.querySelector('#result')?.innerText || '',
+        resultRight: document.querySelector('#result')?.getBoundingClientRect().right || 0,
+        resultScroll: document.querySelector('#result')?.scrollWidth || 0,
+        resultClient: document.querySelector('#result')?.clientWidth || 0,
+        inner: window.innerWidth,
+      })`);
+      assert.match(layout.result, /\blikes\b/);
+      assert.match(layout.result, /\bbookmarks\b/);
+      assert.match(layout.result, /DM bait/);
+      assert.match(layout.result, /text-only humor/);
       assert.ok(layout.resultRight <= layout.inner + 1, `result right ${layout.resultRight} exceeds ${layout.inner}`);
       assert.ok(layout.resultScroll <= layout.resultClient + 2, `readout still clips: scroll ${layout.resultScroll} > client ${layout.resultClient}`);
     });

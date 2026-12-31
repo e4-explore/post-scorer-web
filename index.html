@@ -255,6 +255,149 @@
     return gradeKind(r) === 'model' ? 'model grade' : 'basic rules';
   }
 
+  const asNum = (v) => {
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    if (typeof v === 'string' && v.trim() && Number.isFinite(Number(v))) return Number(v);
+    if (v && typeof v === 'object') {
+      for (const k of ['probability', 'prob', 'p', 'score', 'value', 'rate', 'pct', 'percent']) {
+        if (typeof v[k] === 'number' && Number.isFinite(v[k])) return v[k];
+      }
+    }
+    return null;
+  };
+  const pickNum = (obj, keys) => {
+    if (!obj || typeof obj !== 'object') return null;
+    for (const k of keys) {
+      const n = asNum(obj[k]);
+      if (n != null) return n;
+    }
+    return null;
+  };
+  const ACTION_KEYS = {
+    likes: ['like', 'likes', 'favorite', 'favorites', 'pLike'],
+    replies: ['reply', 'replies', 'pReply'],
+    reposts: ['retweet', 'retweets', 'repost', 'reposts', 'pRetweet', 'pRepost'],
+    bookmarks: ['bookmark', 'bookmarks', 'save', 'saves', 'bookmarkCount', 'saveCount', 'pBookmark', 'pSave'],
+  };
+  const ACTION_SOURCES = (r) => [
+    r?.probabilities, r?.probs, r?.actions, r?.breakdown, r?.engagementBreakdown,
+    r?.actionBreakdown, r?.predictions, r?.engagement, r?.subscores, r,
+  ];
+  // Pull likes / replies / reposts / bookmarks from whichever shape the API
+  // currently uses. Missing keys stay missing so an older Worker still renders.
+  function actionMetrics(r) {
+    const out = [];
+    for (const [label, keys] of Object.entries(ACTION_KEYS)) {
+      let value = null;
+      for (const src of ACTION_SOURCES(r)) {
+        value = pickNum(src, keys);
+        if (value != null) break;
+      }
+      if (value != null) out.push({ label, value });
+    }
+    return out;
+  }
+  function formatAction(value) {
+    if (value >= 0 && value <= 1) {
+      const pct = value * 100;
+      return (pct < 10 ? pct.toFixed(1) : String(Math.round(pct))) + '%';
+    }
+    if (value > 1 && value <= 100) return String(Math.round(value));
+    return String(Math.round(value));
+  }
+  function actionBarValue(value, maxProb) {
+    if (value >= 0 && value <= 1) return maxProb > 0 ? (value / maxProb) * 100 : 0;
+    return Math.max(0, Math.min(100, value));
+  }
+
+  const LEVER_LABEL = {
+    'no-media': 'no media',
+    'reply-bait': 'reply bait',
+    'dm-bait': 'DM bait',
+    'comment-bait': 'DM bait',
+    'comment-dm-bait': 'DM bait',
+    'dm bait': 'DM bait',
+    'line1-artifact': 'line 1 artifact',
+    'line-1-artifact': 'line 1 artifact',
+    'no-line1-artifact': 'no line 1 artifact',
+    'missing-artifact': 'no line 1 artifact',
+    'no-artifact': 'no line 1 artifact',
+    'text-only-humor': 'text-only humor',
+    'text-humor': 'text-only humor',
+    humor: 'text-only humor',
+    'reply-prompt': 'reply prompt',
+    tension: 'tension',
+    'no-tension': 'no tension',
+  };
+  const leverLabel = (lever) => LEVER_LABEL[lever] || String(lever || '').replace(/-/g, ' ');
+  const isRewardIssue = (iss) => {
+    if (!iss || typeof iss !== 'object') return false;
+    const kind = String(iss.kind || iss.polarity || iss.type || '').toLowerCase();
+    if (kind === 'reward' || kind === 'positive' || kind === 'boost' || kind === 'good') return true;
+    if (iss.reward === true || iss.positive === true) return true;
+    if (typeof iss.impact === 'number' && iss.impact < 0) return true;
+    return false;
+  };
+  function noteText(item) {
+    if (item == null) return '';
+    if (typeof item === 'string') return item.trim();
+    if (typeof item === 'object') {
+      return String(item.text || item.message || item.note || item.detail || item.label || item.lever || '').trim();
+    }
+    return '';
+  }
+  function pushNote(notes, text, kind) {
+    const t = String(text || '').trim();
+    if (!t) return;
+    if (notes.some((n) => n.text.toLowerCase() === t.toLowerCase())) return;
+    notes.push({ text: t, kind: kind || 'info' });
+  }
+  // Collect line-1 artifact, text-only humor, reply-prompt, and DM-bait notes
+  // from dedicated fields, extra arrays, or reward-style issues. Skip anything
+  // the current Worker does not send.
+  function extraNotes(r) {
+    const notes = [];
+    if (!r || typeof r !== 'object') return notes;
+    if (r.line1Artifact === true || r.hasLine1Artifact === true || r.artifactOnLine1 === true) {
+      pushNote(notes, 'line 1 opens with a concrete artifact', 'good');
+    }
+    if (r.line1Artifact === false || r.missingLine1Artifact === true || r.hasLine1Artifact === false) {
+      pushNote(notes, 'line 1 has no concrete artifact', 'warn');
+    }
+    if (r.textOnlyHumor === true || r.humor === true || r.mediaOptional === true) {
+      pushNote(notes, 'short text-only humor · media optional', 'good');
+    }
+    if (r.replyPrompt === true || r.hasReplyPrompt === true) {
+      pushNote(notes, 'specific reply prompt', 'good');
+    }
+    if (r.tension === true || r.hasTension === true) {
+      pushNote(notes, 'real tension', 'good');
+    }
+    if (r.dmBait === true || r.commentBait === true || r.dmCommentBait === true) {
+      pushNote(notes, 'DM bait · comment-for-DM asks get marked down', 'bad');
+    }
+    for (const key of ['notes', 'signals', 'feedback', 'rewards', 'strengths', 'highlights']) {
+      const bag = r[key];
+      if (typeof bag === 'string') pushNote(notes, bag, key === 'rewards' || key === 'strengths' ? 'good' : 'info');
+      else if (Array.isArray(bag)) {
+        for (const item of bag) {
+          const kind = (item && typeof item === 'object' && (item.kind || item.polarity || item.severity)) || (key === 'rewards' || key === 'strengths' ? 'good' : 'info');
+          pushNote(notes, noteText(item), String(kind).toLowerCase() === 'high' ? 'bad' : kind);
+        }
+      }
+    }
+    const issues = Array.isArray(r.issues) ? r.issues : [];
+    for (const iss of issues) {
+      if (!isRewardIssue(iss)) continue;
+      pushNote(notes, iss.message || iss.note || iss.detail || leverLabel(iss.lever), 'good');
+    }
+    return notes;
+  }
+  function visibleIssues(r) {
+    const issues = Array.isArray(r?.issues) ? r.issues.filter((iss) => iss && typeof iss === 'object') : [];
+    return issues.filter((iss) => !isRewardIssue(iss));
+  }
+
   // Honor a forthcoming API over-limit flag when present; otherwise (and always
   // as a fallback) use the client-side 280-character check.
   function apiOverLimit(r) {
@@ -348,8 +491,11 @@
     // subscores
     L.push(divider());
     L.push(blank());
+    const subs = r.subscores && typeof r.subscores === 'object' ? r.subscores : {};
     for (const name of SUBS) {
-      const v = r.subscores[name];
+      const raw = asNum(subs[name]);
+      if (raw == null) continue;
+      const v = Math.max(0, Math.min(100, Math.round(raw)));
       const n = Math.max(0, Math.min(BW, Math.round(v / 100 * BW)));
       const bar = span('█'.repeat(n), barClass(v)) + span('░'.repeat(BW - n), 'e2');
       const html = span(name.padEnd(12), 'muted2') + bar + '  ' + span(String(v).padStart(3), 'ink');
@@ -357,19 +503,41 @@
     }
     L.push(blank());
 
+    // Action odds, when the API sends them. Likes and bookmarks stay on
+    // separate rows so a save-heavy draft is not collapsed into likes.
+    const actions = actionMetrics(r);
+    if (actions.length) {
+      L.push(divider());
+      L.push(blank());
+      L.push(line(span('actions', 'muted2'), 'actions'.length));
+      const probs = actions.filter((a) => a.value >= 0 && a.value <= 1).map((a) => a.value);
+      const maxProb = probs.length ? Math.max(...probs, 0.0001) : 0;
+      for (const a of actions) {
+        const shown = formatAction(a.value);
+        const barV = actionBarValue(a.value, maxProb);
+        const n = Math.max(0, Math.min(BW, Math.round(barV / 100 * BW)));
+        const tone = a.value >= 0 && a.value <= 1 ? 'bar-dim' : barClass(barV);
+        const bar = span('█'.repeat(n), tone) + span('░'.repeat(BW - n), 'e2');
+        const html = span(a.label.padEnd(12), 'muted2') + bar + '  ' + span(shown.padStart(5), 'ink');
+        L.push(line(html, 12 + BW + 2 + 5));
+      }
+      L.push(blank());
+    }
+
     // weak spots
+    const issues = visibleIssues(r);
     L.push(divider());
     L.push(blank());
-    L.push(line(span('weak spots ', 'muted2') + span(`[${r.issues.length}]`, 'ink'), `weak spots [${r.issues.length}]`.length));
-    if (!r.issues.length) {
+    L.push(line(span('weak spots ', 'muted2') + span(`[${issues.length}]`, 'ink'), `weak spots [${issues.length}]`.length));
+    if (!issues.length) {
       const html = span('✓', 'ink') + span(' no mechanical weak spots.', 'muted2');
       L.push(line(html, '✓ no mechanical weak spots.'.length));
     } else {
       const LBL = { high: 'HIGH', medium: 'MED', low: 'LOW' };
       const CLS = { high: 'c-red', medium: 'c-amber', low: 'dim' };
-      r.issues.forEach((iss, idx) => {
-        const pre = (idx === r.issues.length - 1) ? '└ ' : '├ ';
-        const lever = String(iss.lever || '').replace(/-/g, ' ');
+      issues.forEach((iss, idx) => {
+        const pre = (idx === issues.length - 1) ? '└ ' : '├ ';
+        const lever = leverLabel(iss.lever);
         const tagText = `[${LBL[iss.severity] || String(iss.severity || '').toUpperCase()}]`.padEnd(6);
         const sub = String(iss.subscore || '');
         const leftLen = pre.length + tagText.length + 1 + lever.length;
@@ -384,9 +552,29 @@
             + ' ' + span('·'.repeat(dots), 'e2') + ' ' + span(sub, 'dim');
           L.push(line(html, leftLen + 1 + dots + 1 + sub.length));
         }
+        const extra = String(iss.message || iss.note || iss.detail || '').trim();
+        if (extra) {
+          for (const wl of wrapText(extra, CW - 2)) L.push(line(span('  ' + wl, 'dim'), 2 + wl.length));
+        }
       });
     }
     L.push(blank());
+
+    const notes = extraNotes(r);
+    if (notes.length) {
+      L.push(divider());
+      L.push(blank());
+      L.push(line(span('signals', 'muted2'), 'signals'.length));
+      for (const note of notes) {
+        const mark = note.kind === 'bad' ? '×' : note.kind === 'warn' ? '!' : note.kind === 'good' ? '✓' : '·';
+        const cls = note.kind === 'bad' ? 'c-red' : note.kind === 'warn' ? 'c-amber' : note.kind === 'good' ? 'ink' : 'muted2';
+        for (const [i, wl] of wrapText(note.text, CW - 2).entries()) {
+          const prefix = i === 0 ? mark + ' ' : '  ';
+          L.push(line(span(prefix, cls) + span(wl, cls === 'ink' ? 'ink' : 'muted2'), prefix.length + wl.length));
+        }
+      }
+      L.push(blank());
+    }
 
     // Critique when the server sent one. The features path usually returns
     // critique: null, so this block is skipped rather than invented.
@@ -409,7 +597,10 @@
   async function paint(r, animate) {
     const result = $('#result');
     const plain = $('#scorePlain');
-    plain.textContent = `${r.score}/100 · ${gradeLabel(r)}` + (isOverLimit(r) ? ' · over 280 character limit' : '');
+    const actionBits = actionMetrics(r).map((a) => `${a.label} ${formatAction(a.value)}`).join(', ');
+    plain.textContent = `${r.score}/100 · ${gradeLabel(r)}`
+      + (actionBits ? ` · ${actionBits}` : '')
+      + (isOverLimit(r) ? ' · over 280 character limit' : '');
     const lines = buildLines(r);
     if (!animate) {
       result.innerHTML = lines.map((e) => `<div class="tline done">${e || '&nbsp;'}</div>`).join('');
@@ -490,6 +681,8 @@
     const kind = gradeKind(r) === 'model' ? 'graded with the model' : 'graded with basic rules';
     const lines = ['scoring draft', 'reading draft', kind];
     if (r.critique) lines.push('critique attached');
+    if (actionMetrics(r).some((a) => a.label === 'bookmarks')) lines.push('bookmarks scored separately');
+    if (extraNotes(r).length) lines.push('signals attached');
     if (isOverLimit(r)) lines.push('draft is over 280 characters');
     b.innerHTML = lines.map((line) => `<div class="bootline"><span class="ok">✓</span> ${line}</div>`).join('');
   }
